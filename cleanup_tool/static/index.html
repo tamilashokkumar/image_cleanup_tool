@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Cleanup &amp; Review</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --panel-2: #1f2430;
+      --border: #2c3344;
+      --text: #e6eaf2;
+      --muted: #9aa4b8;
+      --accent: #4f8cff;
+      --keep: #22c55e;
+      --trash: #ef4444;
+      --warn: #f59e0b;
+      --wa: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 17, 23, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select, input {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover { background: #282f40; border-color: #3d465c; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.primary:hover { background: #3b78eb; }
+    button.danger { background: #7f1d1d; border-color: #b91c1c; color: #fee2e2; font-weight: 600; }
+    button.danger:hover { background: #991b1b; }
+    button.keep-btn { background: #14532d; border-color: #16a34a; color: #dcfce7; }
+    button.keep-btn:hover { background: #166534; }
+    button.warn-btn { background: #78350f; border-color: #d97706; color: #fef3c7; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .stat-pill strong { color: var(--text); }
+    .stat-pill.trash strong { color: #fca5a5; }
+    .stat-pill.keep strong { color: #86efac; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .spacer { flex: 1; }
+
+    main {
+      padding: 18px 20px 60px;
+      max-width: 1700px;
+      margin: 0 auto;
+    }
+    .banner {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .banner.hidden { display: none; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 14px;
+    }
+    .group-section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 18px;
+    }
+    .group-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .group-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.12s, transform 0.1s;
+      position: relative;
+    }
+    .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.35); }
+    .card.status-keep { border-color: var(--keep); }
+    .card.status-trash { border-color: var(--trash); opacity: 0.78; }
+    .thumb-wrap {
+      position: relative;
+      background: #090b0f;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .badge-row {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      right: 7px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 4px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(15, 17, 23, 0.85);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+    }
+    .badge.best { background: #15803d; border-color: #22c55e; }
+    .badge.suggest-del { background: #92400e; border-color: #f59e0b; color: #fef3c7; }
+    .badge.wa { background: #065f46; border-color: #10b981; }
+    .badge.keep { background: #16a34a; }
+    .badge.trash { background: #dc2626; }
+
+    .card-body {
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .fname {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta-line {
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .card-actions button {
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.86);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: min(1320px, 96vw);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-body {
+      padding: 16px;
+      overflow: auto;
+      flex: 1;
+    }
+    .lightbox-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: 66vh;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #000;
+      cursor: zoom-in;
+    }
+    .lightbox-stage img.zoomed {
+      max-width: none;
+      max-height: none;
+      cursor: zoom-out;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .compare-item {
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .compare-item.status-keep { border-color: var(--keep); }
+    .compare-item.status-trash { border-color: var(--trash); }
+    .compare-item img {
+      width: 100%;
+      height: 290px;
+      object-fit: contain;
+      background: #090b0f;
+      border-radius: 6px;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 11px;
+      border-radius: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: monospace;
+    }
+    .shortcut-bar {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-row">
+      <div class="brand">
+        <h1>Image Cleanup &amp; Review</h1>
+        <div class="sub" id="targetInfo">Loading...</div>
+      </div>
+      <div class="actions">
+        <select id="recentFolders" title="Quick switch to a recently scanned folder" style="max-width:210px;">
+          <option value="">Recent folders...</option>
+        </select>
+        <input type="text" id="folderInput" placeholder="e.g. G:\Photos" style="width:210px;" />
+        <button id="switchFolderBtn">Switch Folder</button>
+      </div>
+      <div class="actions">
+        <button id="undoBtn" title="Undo last decision (Z / U)">Undo</button>
+        <button id="rescanBtn">Rescan Folder</button>
+        <button id="facesBtn">Run Face Grouping</button>
+        <button id="autoDupBtn" class="warn-btn" title="Mark smaller duplicates as Trash for review (does NOT quarantine until you confirm)">Apply Suggested (Keep Largest)</button>
+        <button id="moveQuarantineBtn" class="danger">Delete Selected (Move to _quarantine)</button>
+        <button id="openQuarantineBtn">Review _quarantine</button>
+      </div>
+    </div>
+
+    <div class="stats-bar" id="statsBar"></div>
+
+    <div class="controls">
+      <div class="tabs" id="filterTabs">
+        <button class="tab active" data-filter="all">All</button>
+        <button class="tab" data-filter="duplicates">Similar / Duplicate Groups</button>
+        <button class="tab" data-filter="exact">Exact Copies</button>
+        <button class="tab" data-filter="low_sharpness">Low Sharpness</button>
+        <button class="tab" data-filter="whatsapp">WhatsApp Only</button>
+        <button class="tab" data-filter="non_whatsapp">Non-WhatsApp</button>
+        <button class="tab" data-filter="faces">Face Clusters</button>
+      </div>
+
+      <div id="sharpnessBox" style="display:none; align-items:center; gap:6px; font-size:12.5px;">
+        <span>Max Sharpness:</span>
+        <input type="number" id="lowSharpnessMax" value="80" min="1" max="5000" style="width:76px;" />
+      </div>
+
+      <div class="spacer"></div>
+
+      <button id="markPageTrashBtn" title="Mark all images currently shown on this page as Trash for review (supports Undo)">Mark Page Trash</button>
+      <button id="unmarkPageBtn" title="Reset all images on this page to Unreviewed (supports Undo)">Clear Page Marks</button>
+
+      <select id="statusFilter">
+        <option value="active">Active (Unreviewed + Kept + Trash)</option>
+        <option value="unreviewed">Unreviewed Only</option>
+        <option value="keep">Kept Only</option>
+        <option value="trash">Marked for Trash</option>
+      </select>
+
+      <select id="sortBy">
+        <option value="default">Sort: Default / Group Rank</option>
+        <option value="sharpness_asc">Sharpness: Low → High</option>
+        <option value="sharpness_desc">Sharpness: High → Low</option>
+        <option value="clarity_desc">Clarity: High → Low</option>
+        <option value="size_desc">File Size: Large → Small</option>
+        <option value="name_asc">Filename: A → Z</option>
+      </select>
+
+      <input type="text" id="searchInput" placeholder="Search filename..." style="width:170px;" />
+    </div>
+  </header>
+
+  <main>
+    <div id="banner" class="banner hidden">
+      <span id="bannerText"></span>
+      <button onclick="hideBanner()">Dismiss</button>
+    </div>
+
+    <div class="shortcut-bar" style="margin-bottom: 12px;">
+      <span>Shortcuts (click any image or use selection):</span>
+      <span><span class="kbd">K</span> / <span class="kbd">→</span> Keep &amp; Next</span>
+      <span><span class="kbd">X</span> / <span class="kbd">Del</span> Trash &amp; Next</span>
+      <span><span class="kbd">←</span> / <span class="kbd">P</span> Prev</span>
+      <span><span class="kbd">N</span> Next</span>
+      <span><span class="kbd">Z</span> / <span class="kbd">U</span> Undo</span>
+    </div>
+
+    <div id="content"></div>
+
+    <div class="pagination" id="pagination">
+      <button id="prevPageBtn">Prev Page</button>
+      <span id="pageInfo" style="font-size:13px; color:var(--muted);"></span>
+      <button id="nextPageBtn">Next Page</button>
+    </div>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div id="lbTitle" style="font-weight:600; font-size:14px;"></div>
+        <div class="actions">
+          <button id="lbZoomBtn">Zoom 100%</button>
+          <button id="lbPrevBtn">← Prev (P)</button>
+          <button id="lbKeepBtn" class="keep-btn">Keep (K / →)</button>
+          <button id="lbTrashBtn" class="danger">Trash (X / Del)</button>
+          <button id="lbNextBtn">Next (N)</button>
+          <button id="lbCloseBtn">Close (Esc)</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="lightbox-stage">
+          <img id="lbImg" src="" alt="" />
+          <div id="lbMeta" style="font-size:13px; color:var(--muted); text-align:center;"></div>
+          <div id="lbDupPanel" style="width:100%; border-top:1px solid var(--border); padding-top:12px; display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Comparison Modal -->
+  <div id="compareModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div id="cmpTitle" style="font-weight:600; font-size:15px;">Side-by-Side Group Comparison</div>
+        <div class="actions">
+          <button id="cmpAutoBtn" class="warn-btn">Keep #1 Best &amp; Trash Rest</button>
+          <button id="cmpCloseBtn">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="cmpGrid" class="compare-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quarantine Modal -->
+  <div id="quarantineModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div style="font-weight:600; font-size:15px;">_quarantine Review</div>
+        <div class="actions">
+          <button id="qRestoreAllBtn" class="keep-btn">Restore All</button>
+          <button id="qEmptyBtn" class="danger">Empty _quarantine Permanently</button>
+          <button id="qCloseBtn">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Files here have been moved to <code>_quarantine</code> inside your target folder.
+          You can restore them back to their original paths or permanently delete them.
+        </p>
+        <div id="qTableWrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      filterMode: "all",
+      statusFilter: "active",
+      lowSharpnessMax: 80,
+      sortBy: "default",
+      search: "",
+      offset: 0,
+      limit: 120,
+      total: 0,
+      items: [],
+      selectedIndex: 0,
+      undoStack: [], // { ids: number[], prevStatuses: Map/object }
+      info: null,
+      activeCompareGroupId: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      let v = bytes, i = 0;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function showBanner(msg) {
+      $("bannerText").textContent = msg;
+      $("banner").classList.remove("hidden");
+    }
+    function hideBanner() {
+      $("banner").classList.add("hidden");
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function renderStats(stats) {
+      if (!stats) return;
+      $("statsBar").innerHTML = `
+        <span class="stat-pill">Active: <strong>${stats.total_active ?? 0}</strong></span>
+        <span class="stat-pill">Unreviewed: <strong>${stats.unreviewed ?? 0}</strong></span>
+        <span class="stat-pill keep">Kept: <strong>${stats.kept ?? 0}</strong></span>
+        <span class="stat-pill trash">Marked Trash: <strong>${stats.marked_trash ?? 0}</strong> (${formatBytes(stats.trash_bytes)})</span>
+        <span class="stat-pill">Dup Groups: <strong>${stats.dup_group_count ?? 0}</strong> (${stats.in_dup_groups ?? 0} imgs)</span>
+        <span class="stat-pill">Exact Copies: <strong>${stats.exact_group_count ?? 0}</strong> (${stats.in_exact_groups ?? 0} imgs)</span>
+        <span class="stat-pill">WhatsApp: <strong>${stats.whatsapp_count ?? 0}</strong></span>
+        <span class="stat-pill">Face Clusters: <strong>${stats.face_cluster_count ?? 0}</strong></span>
+        <span class="stat-pill">In _quarantine: <strong>${stats.quarantined ?? 0}</strong> (${formatBytes(stats.quarantined_bytes)})</span>
+      `;
+      $("moveQuarantineBtn").textContent = `Delete Selected (${stats.marked_trash ?? 0} → _quarantine)`;
+      $("openQuarantineBtn").textContent = `Review _quarantine (${stats.quarantined ?? 0})`;
+      $("undoBtn").disabled = state.undoStack.length === 0;
+    }
+
+    async function loadInfo() {
+      const info = await api("/api/info");
+      state.info = info;
+      $("targetInfo").textContent = `Target: ${info.target_dir}  •  Cache: ${info.db_path}`;
+      $("folderInput").value = info.target_dir;
+      renderStats(info.stats);
+      loadRecentFolders();
+    }
+
+    async function loadRecentFolders() {
+      try {
+        const res = await api("/api/recent-folders");
+        const sel = $("recentFolders");
+        const current = state.info?.target_dir || "";
+        sel.innerHTML = `<option value="">Recent folders...</option>` +
+          res.folders.map((f) => `<option value="${f}" ${f === current ? "selected" : ""}>${f}</option>`).join("");
+      } catch (_) {}
+    }
+
+    async function switchFolder(path) {
+      if (!path) return;
+      try {
+        await api("/api/switch-folder", {
+          method: "POST",
+          body: JSON.stringify({ path }),
+        });
+        state.offset = 0;
+        state.undoStack = [];
+        await loadInfo();
+        await loadImages();
+        pollScanStatus();
+      } catch (err) {
+        showBanner("Switch folder error: " + err.message);
+      }
+    }
+
+    async function loadImages() {
+      const params = new URLSearchParams({
+        filter_mode: state.filterMode,
+        status_filter: state.statusFilter,
+        low_sharpness_max: String(state.lowSharpnessMax),
+        search: state.search,
+        sort_by: state.sortBy,
+        offset: String(state.offset),
+        limit: String(state.limit),
+      });
+      const data = await api(`/api/images?${params}`);
+      state.items = data.items;
+      state.total = data.total;
+      if (state.selectedIndex >= state.items.length) state.selectedIndex = Math.max(0, state.items.length - 1);
+      renderStats(data.stats);
+      renderContent();
+      renderPagination();
+    }
+
+    function cardHtml(item, idx, groupMaxBytes = 0) {
+      const sel = idx === state.selectedIndex ? "selected" : "";
+      const st = item.status === "keep" ? "status-keep" : item.status === "trash" ? "status-trash" : "";
+      let rankBadge = "<span></span>";
+      if (item.group_id) {
+        if (item.group_rank === 1) {
+          rankBadge = `<span class="badge best" title="Largest file in duplicate group">★ SUGGEST: KEEP</span>`;
+        } else {
+          const diff = groupMaxBytes > item.size_bytes ? ` (-${formatBytes(groupMaxBytes - item.size_bytes)})` : "";
+          rankBadge = `<span class="badge suggest-del" title="Smaller duplicate copy">SUGGEST: DELETE${diff}</span>`;
+        }
+      }
+      const waBadge = item.is_whatsapp ? `<span class="badge wa">WA</span>` : "";
+      const statusBadge = item.status === "keep"
+        ? `<span class="badge keep">KEEP</span>`
+        : item.status === "trash"
+          ? `<span class="badge trash">TRASH</span>`
+          : "";
+
+      return `
+        <div class="card ${sel} ${st}" data-idx="${idx}" data-id="${item.id}">
+          <div class="thumb-wrap" onclick="openLightbox(${idx})">
+            <img loading="lazy" src="/api/thumb/${item.id}?size=360" alt="${item.filename}" />
+            <div class="badge-row">
+              <div>${rankBadge} ${waBadge}</div>
+              <div>${statusBadge}</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="fname" title="${item.file_path}">${item.filename}</div>
+            <div class="meta-line">
+              <span>${item.width}×${item.height} (${item.megapixels}MP)</span>
+              <span><strong>${formatBytes(item.size_bytes)}</strong></span>
+            </div>
+            <div class="meta-line">
+              <span>Sharp: <strong>${item.sharpness.toFixed(1)}</strong></span>
+              <span>Clarity: <strong>${item.clarity_score.toFixed(1)}</strong></span>
+            </div>
+            <div class="card-actions">
+              <button onclick="openLightbox(${idx})" title="Open full-size preview">Preview</button>
+              <button class="keep-btn" onclick="setItemStatus(${idx}, 'keep')">Keep</button>
+              <button class="danger" onclick="setItemStatus(${idx}, 'trash')">Trash</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderContent() {
+      const container = $("content");
+      if (state.filterMode === "faces" && state.info && !state.info.face_backend && state.items.length === 0) {
+        container.innerHTML = `
+          <div class="banner">
+            <span>${state.info.face_status}</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.items.length === 0) {
+        container.innerHTML = `<div style="padding:40px; text-align:center; color:var(--muted);">No images match the current filter.</div>`;
+        return;
+      }
+
+      if (state.filterMode === "duplicates") {
+        // Group items by group_id
+        const groups = new Map();
+        state.items.forEach((item, idx) => {
+          const gid = item.group_id || 0;
+          if (!groups.has(gid)) groups.set(gid, []);
+          groups.get(gid).push({ item, idx });
+        });
+
+        let html = "";
+        for (const [gid, entries] of groups.entries()) {
+          const maxBytes = Math.max(...entries.map((e) => e.item.size_bytes));
+          const saveBytes = entries
+            .filter((e) => e.item.group_rank > 1)
+            .reduce((acc, e) => acc + e.item.size_bytes, 0);
+          html += `
+            <div class="group-section">
+              <div class="group-header">
+                <div class="group-title">
+                  Similar Group #${gid} (${entries.length} images)
+                  <span style="color:var(--muted); font-weight:400; font-size:12.5px; margin-left:8px;">
+                    Save ${formatBytes(saveBytes)} by keeping largest
+                  </span>
+                </div>
+                <div class="actions">
+                  <button onclick="openCompare(${gid})">Compare Side-by-Side</button>
+                  <button class="warn-btn" onclick="autoMarkGroup(${gid})">Accept Suggestion (Keep Largest)</button>
+                </div>
+              </div>
+              <div class="grid">
+                ${entries.map((e) => cardHtml(e.item, e.idx, maxBytes)).join("")}
+              </div>
+            </div>
+          `;
+        }
+        container.innerHTML = html;
+      } else if (state.filterMode === "exact") {
+        const groups = new Map();
+        state.items.forEach((item, idx) => {
+          const eid = item.exact_group_id || 0;
+          if (!groups.has(eid)) groups.set(eid, []);
+          groups.get(eid).push({ item, idx });
+        });
+
+        let html = "";
+        for (const [eid, entries] of groups.entries()) {
+          const copySize = entries[0]?.item?.size_bytes || 0;
+          const saveBytes = copySize * Math.max(0, entries.length - 1);
+          html += `
+            <div class="group-section">
+              <div class="group-header">
+                <div class="group-title">
+                  Exact Copy Group #${eid} (${entries.length} identical files · ${formatBytes(copySize)} each)
+                  <span style="color:var(--muted); font-weight:400; font-size:12.5px; margin-left:8px;">
+                    Save ${formatBytes(saveBytes)} by keeping 1 copy
+                  </span>
+                </div>
+                <div class="actions">
+                  <button class="warn-btn" onclick="markExactKeepFirst([${entries.map((e) => e.item.id).join(",")}])">Mark Extras as Trash (Keep 1st)</button>
+                </div>
+              </div>
+              <div class="grid">
+                ${entries.map((e) => cardHtml(e.item, e.idx, copySize)).join("")}
+              </div>
+            </div>
+          `;
+        }
+        container.innerHTML = html;
+      } else {
+        container.innerHTML = `<div class="grid">${state.items.map((it, idx) => cardHtml(it, idx)).join("")}</div>`;
+      }
+    }
+
+    function renderPagination() {
+      const start = state.total === 0 ? 0 : state.offset + 1;
+      const end = Math.min(state.offset + state.limit, state.total);
+      $("pageInfo").textContent = `Showing ${start}–${end} of ${state.total}`;
+      $("prevPageBtn").disabled = state.offset === 0;
+      $("nextPageBtn").disabled = state.offset + state.limit >= state.total;
+    }
+
+    async function applyStatus(changes, recordUndo = true) {
+      if (!changes.length) return;
+      if (recordUndo) {
+        state.undoStack.push(changes.map((c) => ({ id: c.id, prevStatus: c.prevStatus })));
+      }
+      // Group by target status
+      const byStatus = new Map();
+      for (const c of changes) {
+        if (!byStatus.has(c.newStatus)) byStatus.set(c.newStatus, []);
+        byStatus.get(c.newStatus).push(c.id);
+      }
+      let latestStats = null;
+      for (const [st, ids] of byStatus.entries()) {
+        const res = await api("/api/status", {
+          method: "POST",
+          body: JSON.stringify({ ids, status: st }),
+        });
+        latestStats = res.stats;
+        // Update local items
+        for (const item of state.items) {
+          if (ids.includes(item.id)) item.status = st;
+        }
+      }
+      if (latestStats) renderStats(latestStats);
+      renderContent();
+      if ($("lightboxModal").classList.contains("open")) {
+        renderLightbox();
+      }
+    }
+
+    async function quarantineIds(ids, label = "") {
+      if (!ids.length) return;
+      try {
+        const res = await api("/api/quarantine/move-ids", {
+          method: "POST",
+          body: JSON.stringify({ ids }),
+        });
+        const movedIds = res.moved_ids || [];
+        if (movedIds.length) {
+          state.undoStack.push({ type: "quarantine", ids: movedIds });
+          state.items = state.items.filter((x) => !movedIds.includes(x.id));
+          state.total = Math.max(0, state.total - movedIds.length);
+          if (state.selectedIndex >= state.items.length) {
+            state.selectedIndex = Math.max(0, state.items.length - 1);
+          }
+        }
+        renderStats(res.stats);
+        if (state.filterMode === "duplicates" || state.filterMode === "exact") {
+          await loadImages();
+        } else {
+          renderContent();
+          renderPagination();
+        }
+        if ($("lightboxModal").classList.contains("open")) {
+          if (state.items.length > 0) renderLightbox();
+          else $("lightboxModal").classList.remove("open");
+        }
+        const msg = label
+          ? `Moved ${label} to _quarantine (Press Z to Undo).`
+          : `Moved ${movedIds.length} image(s) to _quarantine (Press Z to Undo).`;
+        showBanner(res.errors && res.errors.length ? `${msg} Errors: ${res.errors.join("; ")}` : msg);
+      } catch (err) {
+        showBanner(`Could not move to _quarantine (${err.message}). If you just updated the script, restart app.py in PowerShell.`);
+      }
+    }
+
+    async function setItemStatus(idx, newStatus, advance = false) {
+      const item = state.items[idx];
+      if (!item) return;
+      if (newStatus === "trash") {
+        await quarantineIds([item.id], `"${item.filename}"`);
+        return;
+      }
+      await applyStatus([{ id: item.id, prevStatus: item.status, newStatus }]);
+      if (advance && idx + 1 < state.items.length) {
+        state.selectedIndex = idx + 1;
+        renderContent();
+        if ($("lightboxModal").classList.contains("open")) renderLightbox();
+      }
+    }
+
+    async function undoLast() {
+      const last = state.undoStack.pop();
+      if (!last) return;
+      if (last.type === "quarantine") {
+        const res = await api("/api/quarantine/restore", {
+          method: "POST",
+          body: JSON.stringify({ ids: last.ids }),
+        });
+        showBanner(`Restored ${res.restored} image(s) from _quarantine.`);
+        await loadInfo();
+        await loadImages();
+        return;
+      }
+      const changes = last.map((entry) => ({
+        id: entry.id,
+        prevStatus: null,
+        newStatus: entry.prevStatus,
+      }));
+      await applyStatus(changes, false);
+    }
+
+    function openLightbox(idx) {
+      state.selectedIndex = idx;
+      $("lightboxModal").classList.add("open");
+      renderLightbox();
+      renderContent();
+    }
+
+    function renderLightbox() {
+      const item = state.items[state.selectedIndex];
+      if (!item) return;
+      $("lbTitle").textContent = `${item.filename}  [${item.status.toUpperCase()}]`;
+      const imgEl = $("lbImg");
+      imgEl.classList.remove("zoomed");
+      $("lbZoomBtn").textContent = "Zoom 100%";
+      imgEl.src = `/api/image/${item.id}`;
+      $("lbMeta").textContent =
+        `${item.width}×${item.height} (${item.megapixels} MP)  •  ${formatBytes(item.size_bytes)}  •  ` +
+        `Sharpness: ${item.sharpness.toFixed(1)}  •  Clarity: ${item.clarity_score.toFixed(1)}` +
+        (item.is_whatsapp ? `  •  WhatsApp (${item.whatsapp_reason})` : "");
+      loadLightboxDuplicates(item.id);
+    }
+
+    async function loadLightboxDuplicates(imageId) {
+      const panel = $("lbDupPanel");
+      panel.style.display = "none";
+      panel.innerHTML = "";
+      try {
+        const data = await api(`/api/duplicates/${imageId}`);
+        // Guard against stale async response after rapid next/prev
+        const current = state.items[state.selectedIndex];
+        if (!current || current.id !== imageId) return;
+
+        const hasSim = data.similar && data.similar.length > 1;
+        const hasExact = data.exact && data.exact.length > 1;
+        if (!hasSim && !hasExact) {
+          panel.style.display = "block";
+          panel.innerHTML = `<div style="font-size:12.5px; color:var(--muted); text-align:center;">No duplicates or exact copies found for this image.</div>`;
+          return;
+        }
+
+        const list = hasSim ? data.similar : data.exact;
+        const maxBytes = Math.max(...list.map((x) => x.size_bytes));
+        const heading = hasExact && !hasSim
+          ? `Exact Copies (${list.length} identical files)`
+          : `Duplicates / Similar Images in This Group (${list.length} images${hasExact ? " · includes exact copy" : ""})`;
+
+        panel.style.display = "block";
+        panel.innerHTML = `
+          <div style="font-weight:600; font-size:13px; margin-bottom:8px;">${heading}</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px;">
+            ${list.map((d) => {
+              const isCurr = d.id === imageId;
+              const isBest = d.group_rank === 1 || (!d.group_rank && d.id === list[0].id);
+              const badge = isBest
+                ? `<span class="badge best">★ KEEP</span>`
+                : `<span class="badge suggest-del">DEL${maxBytes > d.size_bytes ? ` (-${formatBytes(maxBytes - d.size_bytes)})` : ""}</span>`;
+              const border = isCurr ? "border-color: var(--accent);" : d.status === "keep" ? "border-color: var(--keep);" : d.status === "trash" ? "border-color: var(--trash);" : "";
+              return `
+                <div style="background:var(--panel-2); border:2px solid var(--border); ${border} border-radius:8px; padding:7px; font-size:11.5px; display:flex; flex-direction:column; gap:5px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                    ${badge}
+                    <span style="color:var(--muted);">${isCurr ? "CURRENT" : d.status.toUpperCase()}</span>
+                  </div>
+                  <img src="/api/thumb/${d.id}?size=240" alt="${d.filename}" style="width:100%; height:110px; object-fit:cover; border-radius:5px; cursor:pointer;" onclick="jumpToImageId(${d.id})" />
+                  <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${d.file_path}">${d.filename}</div>
+                  <div style="color:var(--muted);">${d.width}×${d.height} • <strong>${formatBytes(d.size_bytes)}</strong></div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                    <button class="keep-btn" style="padding:3px 6px; font-size:11px;" onclick="lightboxSetDupStatus(${d.id}, 'keep', ${imageId})">Keep</button>
+                    <button class="danger" style="padding:3px 6px; font-size:11px;" onclick="lightboxSetDupStatus(${d.id}, 'trash', ${imageId})">Trash</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } catch (_) {}
+    }
+
+    function jumpToImageId(id) {
+      const idx = state.items.findIndex((x) => x.id === id);
+      if (idx !== -1) {
+        state.selectedIndex = idx;
+        renderLightbox();
+        renderContent();
+      }
+    }
+
+    async function lightboxSetDupStatus(targetId, newStatus, currentId) {
+      if (newStatus === "trash") {
+        await quarantineIds([targetId]);
+        if (targetId !== currentId) {
+          loadLightboxDuplicates(currentId);
+        }
+        return;
+      }
+      const existing = state.items.find((x) => x.id === targetId);
+      await applyStatus([{ id: targetId, prevStatus: existing ? existing.status : "unreviewed", newStatus }], true);
+      loadLightboxDuplicates(currentId);
+    }
+
+    function toggleLightboxZoom() {
+      const imgEl = $("lbImg");
+      const zoomed = imgEl.classList.toggle("zoomed");
+      $("lbZoomBtn").textContent = zoomed ? "Fit Screen" : "Zoom 100%";
+    }
+
+    async function openCompare(groupId) {
+      state.activeCompareGroupId = groupId;
+      const data = await api(`/api/group/${groupId}`);
+      $("cmpTitle").textContent = `Similar Group #${groupId} — Side-by-Side Comparison (${data.items.length} images)`;
+      const maxBytes = data.items.length ? Math.max(...data.items.map((x) => x.size_bytes)) : 0;
+      $("cmpGrid").innerHTML = data.items.map((it) => {
+        const suggestBadge = it.group_rank === 1
+          ? `<span class="badge best">★ SUGGEST: KEEP (Largest)</span>`
+          : `<span class="badge suggest-del">SUGGEST: DELETE${maxBytes > it.size_bytes ? ` (-${formatBytes(maxBytes - it.size_bytes)})` : ""}</span>`;
+        return `
+        <div class="compare-item ${it.status === "keep" ? "status-keep" : it.status === "trash" ? "status-trash" : ""}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span><strong>#${it.group_rank}</strong> ${suggestBadge}</span>
+            <span style="font-size:12px; color:var(--muted);">${it.status.toUpperCase()}</span>
+          </div>
+          <img src="/api/image/${it.id}" alt="${it.filename}" />
+          <div style="font-weight:600; font-size:13px; word-break:break-all;">${it.filename}</div>
+          <div style="font-size:12px; color:var(--muted);">
+            Resolution: <strong>${it.width}×${it.height}</strong> (${it.megapixels} MP)<br/>
+            Size: <strong>${formatBytes(it.size_bytes)}</strong><br/>
+            Sharpness: <strong>${it.sharpness.toFixed(1)}</strong> &nbsp;|&nbsp; Clarity: <strong>${it.clarity_score.toFixed(1)}</strong><br/>
+            WhatsApp: <strong>${it.is_whatsapp ? `Yes (${it.whatsapp_reason})` : "No"}</strong>
+          </div>
+          <div class="card-actions" style="grid-template-columns:1fr 1fr;">
+            <button class="keep-btn" onclick="compareSetStatus(${it.id}, 'keep')">Keep</button>
+            <button class="danger" onclick="compareSetStatus(${it.id}, 'trash')">Trash</button>
+          </div>
+        </div>
+      `;
+      }).join("");
+      $("compareModal").classList.add("open");
+    }
+
+    async function compareSetStatus(id, st) {
+      if (st === "trash") {
+        await quarantineIds([id]);
+        await openCompare(state.activeCompareGroupId);
+        return;
+      }
+      const res = await api("/api/status", {
+        method: "POST",
+        body: JSON.stringify({ ids: [id], status: st }),
+      });
+      renderStats(res.stats);
+      await openCompare(state.activeCompareGroupId);
+      await loadImages();
+    }
+
+    async function autoMarkGroup(groupId) {
+      const res = await api("/api/auto-mark-duplicates", {
+        method: "POST",
+        body: JSON.stringify({ group_ids: [groupId] }),
+      });
+      showBanner(`Group #${groupId}: Kept ${res.kept} best image(s), marked ${res.marked_trash} duplicate(s) for Trash.`);
+      await loadImages();
+      if ($("compareModal").classList.contains("open") && state.activeCompareGroupId === groupId) {
+        await openCompare(groupId);
+      }
+    }
+
+    async function openQuarantineModal() {
+      const data = await api("/api/images?status_filter=quarantined&limit=500");
+      if (data.items.length === 0) {
+        $("qTableWrap").innerHTML = `<p style="color:var(--muted);">_quarantine is currently empty.</p>`;
+      } else {
+        $("qTableWrap").innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Filename</th><th>Resolution</th><th>Size</th><th>Original Path</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              ${data.items.map((it) => `
+                <tr>
+                  <td>${it.filename}</td>
+                  <td>${it.width}×${it.height}</td>
+                  <td>${formatBytes(it.size_bytes)}</td>
+                  <td style="font-size:12px; color:var(--muted);">${it.file_path}</td>
+                  <td><button class="keep-btn" onclick="restoreIds([${it.id}])">Restore</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+      $("quarantineModal").classList.add("open");
+    }
+
+    async function restoreIds(ids) {
+      const res = await api("/api/quarantine/restore", {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      });
+      showBanner(`Restored ${res.restored} file(s) from _quarantine.`);
+      await openQuarantineModal();
+      await loadImages();
+    }
+
+    // Event wiring
+    document.querySelectorAll("#filterTabs .tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#filterTabs .tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filterMode = btn.dataset.filter;
+        state.offset = 0;
+        $("sharpnessBox").style.display = state.filterMode === "low_sharpness" ? "flex" : "none";
+        loadImages();
+      });
+    });
+
+    $("statusFilter").addEventListener("change", (e) => {
+      state.statusFilter = e.target.value;
+      state.offset = 0;
+      loadImages();
+    });
+    $("sortBy").addEventListener("change", (e) => {
+      state.sortBy = e.target.value;
+      state.offset = 0;
+      loadImages();
+    });
+    $("lowSharpnessMax").addEventListener("change", (e) => {
+      state.lowSharpnessMax = Number(e.target.value) || 80;
+      state.offset = 0;
+      loadImages();
+    });
+    let searchTimer = null;
+    $("searchInput").addEventListener("input", (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.search = e.target.value.trim();
+        state.offset = 0;
+        loadImages();
+      }, 250);
+    });
+
+    $("prevPageBtn").addEventListener("click", () => {
+      state.offset = Math.max(0, state.offset - state.limit);
+      loadImages();
+    });
+    $("nextPageBtn").addEventListener("click", () => {
+      if (state.offset + state.limit < state.total) {
+        state.offset += state.limit;
+        loadImages();
+      }
+    });
+
+    async function markExactKeepFirst(ids) {
+      if (ids.length < 2) return;
+      const changes = ids.map((id, i) => {
+        const item = state.items.find((x) => x.id === id);
+        return { id, prevStatus: item ? item.status : "unreviewed", newStatus: i === 0 ? "keep" : "trash" };
+      });
+      await applyStatus(changes, true);
+      showBanner(`Marked 1st copy as Keep and ${ids.length - 1} exact duplicate(s) as Trash for review.`);
+    }
+
+    $("switchFolderBtn").addEventListener("click", () => switchFolder($("folderInput").value.trim()));
+    $("folderInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") switchFolder($("folderInput").value.trim());
+    });
+    $("recentFolders").addEventListener("change", (e) => {
+      if (e.target.value) switchFolder(e.target.value);
+    });
+
+    $("markPageTrashBtn").addEventListener("click", async () => {
+      if (!state.items.length) return;
+      if (!confirm(`Move all ${state.items.length} image(s) on this page to _quarantine? (You can restore them anytime from Review _quarantine.)`)) {
+        return;
+      }
+      await quarantineIds(state.items.map((it) => it.id));
+    });
+
+    $("unmarkPageBtn").addEventListener("click", async () => {
+      if (!state.items.length) return;
+      const changes = state.items.map((it) => ({
+        id: it.id,
+        prevStatus: it.status,
+        newStatus: "unreviewed",
+      }));
+      await applyStatus(changes, true);
+      showBanner(`Cleared marks for ${changes.length} image(s) on this page.`);
+    });
+
+    $("undoBtn").addEventListener("click", undoLast);
+    $("rescanBtn").addEventListener("click", async () => {
+      showBanner("Rescanning folder and updating index...");
+      const res = await api("/api/rescan", { method: "POST" });
+      showBanner(
+        `Scan complete in ${res.scan.elapsed_sec}s: ${res.scan.total_files} files ` +
+        `(${res.scan.cached_reused} cached, ${res.scan.newly_scanned} new, ${res.groups.groups} duplicate groups).`
+      );
+      await loadImages();
+    });
+
+    $("facesBtn").addEventListener("click", async () => {
+      showBanner("Running local face grouping...");
+      const res = await api("/api/faces/run", { method: "POST" });
+      showBanner(res.message);
+      await loadInfo();
+      await loadImages();
+    });
+
+    $("autoDupBtn").addEventListener("click", async () => {
+      const res = await api("/api/auto-mark-duplicates", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      showBanner(`Auto-marked duplicates: Kept ${res.kept} #1 best images, marked ${res.marked_trash} duplicates for Trash.`);
+      await loadImages();
+    });
+
+    $("moveQuarantineBtn").addEventListener("click", async () => {
+      const trashCount = state.info?.stats?.marked_trash ?? 0;
+      if (!trashCount) {
+        showBanner("No images are marked for Trash yet.");
+        return;
+      }
+      if (!confirm(`Move ${trashCount} marked image(s) to _quarantine? (Originals are NOT permanently deleted yet.)`)) {
+        return;
+      }
+      const res = await api("/api/quarantine/move", { method: "POST" });
+      showBanner(`Moved ${res.moved} file(s) to _quarantine.${res.errors.length ? " Errors: " + res.errors.join("; ") : ""}`);
+      await loadInfo();
+      await loadImages();
+    });
+
+    $("openQuarantineBtn").addEventListener("click", openQuarantineModal);
+    $("qCloseBtn").addEventListener("click", () => $("quarantineModal").classList.remove("open"));
+    $("qRestoreAllBtn").addEventListener("click", async () => {
+      const data = await api("/api/images?status_filter=quarantined&limit=500");
+      if (!data.items.length) return;
+      await restoreIds(data.items.map((i) => i.id));
+    });
+    $("qEmptyBtn").addEventListener("click", async () => {
+      const typed = prompt("Type DELETE to permanently delete all files currently in _quarantine. This cannot be undone:");
+      if (typed !== "DELETE") return;
+      const res = await api("/api/quarantine/empty", {
+        method: "POST",
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      showBanner(`Permanently deleted ${res.deleted} file(s) from _quarantine.`);
+      await openQuarantineModal();
+      await loadInfo();
+      await loadImages();
+    });
+
+    $("lbCloseBtn").addEventListener("click", () => $("lightboxModal").classList.remove("open"));
+    $("lbZoomBtn").addEventListener("click", toggleLightboxZoom);
+    $("lbImg").addEventListener("click", toggleLightboxZoom);
+    $("lbPrevBtn").addEventListener("click", () => {
+      if (state.selectedIndex > 0) { state.selectedIndex--; renderLightbox(); renderContent(); }
+    });
+    $("lbNextBtn").addEventListener("click", () => {
+      if (state.selectedIndex + 1 < state.items.length) { state.selectedIndex++; renderLightbox(); renderContent(); }
+    });
+    $("lbKeepBtn").addEventListener("click", () => setItemStatus(state.selectedIndex, "keep", true));
+    $("lbTrashBtn").addEventListener("click", () => setItemStatus(state.selectedIndex, "trash", true));
+
+    $("cmpCloseBtn").addEventListener("click", () => $("compareModal").classList.remove("open"));
+    $("cmpAutoBtn").addEventListener("click", () => {
+      if (state.activeCompareGroupId) autoMarkGroup(state.activeCompareGroupId);
+    });
+
+    // Fast keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+
+      if (e.key === "Escape") {
+        $("lightboxModal").classList.remove("open");
+        $("compareModal").classList.remove("open");
+        $("quarantineModal").classList.remove("open");
+        return;
+      }
+
+      if (e.key === "z" || e.key === "Z" || e.key === "u" || e.key === "U") {
+        e.preventDefault();
+        undoLast();
+        return;
+      }
+
+      if (!state.items.length) return;
+
+      if (e.key === "k" || e.key === "K" || e.key === "ArrowRight") {
+        e.preventDefault();
+        setItemStatus(state.selectedIndex, "keep", true);
+      } else if (e.key === "x" || e.key === "X" || e.key === "Delete") {
+        e.preventDefault();
+        setItemStatus(state.selectedIndex, "trash", true);
+      } else if (e.key === "ArrowLeft" || e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        if (state.selectedIndex > 0) {
+          state.selectedIndex--;
+          renderContent();
+          if ($("lightboxModal").classList.contains("open")) renderLightbox();
+        }
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        if (state.selectedIndex + 1 < state.items.length) {
+          state.selectedIndex++;
+          renderContent();
+          if ($("lightboxModal").classList.contains("open")) renderLightbox();
+        }
+      }
+    });
+
+    // Initial load & live background scan polling
+    async function pollScanStatus() {
+      try {
+        const st = await api("/api/scan-status");
+        if (st.scanning) {
+          showBanner(st.message || "Scanning images in background...");
+          renderStats(st.stats);
+          if (state.items.length === 0 && (st.stats?.total_active ?? 0) > 0) {
+            await loadImages();
+          }
+          setTimeout(pollScanStatus, 2000);
+        } else if (st.just_finished) {
+          showBanner(st.message || "Scan & grouping complete.");
+          await loadInfo();
+          await loadImages();
+        }
+      } catch (_) {}
+    }
+
+    (async () => {
+      await loadInfo();
+      await loadImages();
+      pollScanStatus();
+    })();
+  </script>
+</body>
+</html>
